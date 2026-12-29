@@ -28,7 +28,7 @@ The `demo` environment is an online copy with made-up data, on Vercel and a free
 1. Fill in `.env.demo` (made by `npm run setup:demo`), then run `npm run setup:demo`, `npm run demo:online` and `npm run admin:demo`.
 2. In Vercel, import this repository. `vercel.json` has the build settings. Add these environment variables with the values from `.env.demo`:
    `APP_ENV=demo`, `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_SSL`, `DB_CONNECTIONS`, `JWT_SECRET`, `COOKIE_SECURE=true`.
-3. Put the backend's address in `vercel.json` of the client repository, then import that one too.
+3. Import the client repository too, and set its `BACKEND_URL` to the backend's address.
 
 People open the client's address; it passes `/api` on to this server, so sign-in cookies work.
 On Vercel the logo and signature are kept in the database as everywhere else, PDFs come from the browser's print window,
