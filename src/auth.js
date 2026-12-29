@@ -1,11 +1,13 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { one } from './db.js';
+import { APP_ENV, ENV, IS_PRODUCTION } from './env.js';
 
-export const COOKIE = 'vardan_session';
+// Browsers share cookies between ports, so each environment needs its own name.
+export const COOKIE = IS_PRODUCTION ? 'vardan_session' : `vardan_session_${APP_ENV}`;
 const secret = () => {
   const s = process.env.JWT_SECRET;
-  if (!s || s.length < 32) throw new Error('JWT_SECRET is missing. Run "npm run setup" first.');
+  if (!s || s.length < 32) throw new Error(`JWT_SECRET is missing. Run "${ENV.setup}" first.`);
   return s;
 };
 

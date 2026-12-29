@@ -1,11 +1,12 @@
 // Made-up patients, tests and bills for trying out the app.
-//   npm run demo          adds them
+//   npm run demo          adds them (development; demo:staging for staging, never production)
 //   npm run demo:remove   takes them out again
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { earSummary, suggestInterpretation } from '../shared/audiology.js';
 import { computeBill } from '../shared/billing.js';
 import { saveBackup } from './backup.js';
+import { APP_ENV, IS_PRODUCTION } from './env.js';
 import { one, pool, query, today, transaction } from './db.js';
 
 const PATIENTS = 300;
@@ -201,12 +202,14 @@ export async function removeDemo() {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    if (process.argv[2] === 'remove') {
+    if (process.argv.includes('remove')) {
       const r = await removeDemo();
-      console.log(`Removed ${r.patients} demo patients with their tests and bills. A backup from just before is in ${r.backup}.`);
+      console.log(`Removed ${r.patients} ${APP_ENV} demo patients with their tests and bills. A backup from just before is in ${r.backup}.`);
+    } else if (IS_PRODUCTION) {
+      throw new Error('Demo data is for development and staging only.');
     } else {
       const r = await addDemo();
-      console.log(`Added ${r.patients} demo patients, ${r.tests} tests and ${r.bills} bills. "npm run demo:remove" takes them out again.`);
+      console.log(`Added ${r.patients} demo patients, ${r.tests} tests and ${r.bills} bills to ${APP_ENV}.`);
     }
   } catch (err) {
     console.error(err.message);

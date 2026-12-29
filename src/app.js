@@ -8,6 +8,7 @@ import { computeBill, PAYMENT_MODES } from '../shared/billing.js';
 import { allow, checkPassword, COOKIE, currentUser, hash, HttpError, matches, requireUser, startSession } from './auth.js';
 import { backupStatus, makeBackup, restoreBackup, saveBackup } from './backup.js';
 import { CLIENT_DIST, nextNumber, one, query, today, transaction } from './db.js';
+import { APP_ENV } from './env.js';
 import { makePdf } from './pdf.js';
 import { billList, LISTS, makeExcel, patientList, patientPage } from './records.js';
 
@@ -127,7 +128,7 @@ export function createApp({ serveClient = false } = {}) {
 
   app.get('/api/session', async (req, res) => {
     const user = await currentUser(req);
-    res.json({ user: publicUser(user) ?? null, needsSetup: !user && !(await hasUsers()), clinic: user ? await readClinic() : null });
+    res.json({ env: APP_ENV, user: publicUser(user) ?? null, needsSetup: !user && !(await hasUsers()), clinic: user ? await readClinic() : null });
   });
   app.post('/api/first-user', slowDown, async (req, res) => {
     const b = req.body ?? {};

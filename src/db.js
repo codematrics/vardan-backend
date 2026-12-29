@@ -1,12 +1,8 @@
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import dotenv from 'dotenv';
 import mysql from 'mysql2/promise';
+import { ENV, SERVER_DIR } from './env.js';
 
-export const SERVER_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-dotenv.config({ path: path.join(SERVER_DIR, '.env') });
-
-export const DB_NAME = process.env.DB_NAME || 'vardan_audiology';
+export const DB_NAME = process.env.DB_NAME || ENV.db;
 // Where "npm start" finds the built client: beside this folder, unless CLIENT_DIST says otherwise.
 export const CLIENT_DIST = path.resolve(SERVER_DIR, process.env.CLIENT_DIST || '../client/dist');
 export const connection = () => ({

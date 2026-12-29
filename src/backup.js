@@ -2,12 +2,13 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import zlib from 'node:zlib';
-import { pool, query, SERVER_DIR, today, transaction } from './db.js';
+import { pool, query, today, transaction } from './db.js';
+import { APP_ENV, IS_PRODUCTION, SERVER_DIR } from './env.js';
 import { HttpError } from './auth.js';
 
 const gzip = promisify(zlib.gzip);
 const gunzip = promisify(zlib.gunzip);
-export const BACKUP_DIR = process.env.BACKUP_DIR || path.join(SERVER_DIR, 'data', 'backups');
+export const BACKUP_DIR = process.env.BACKUP_DIR || path.join(SERVER_DIR, 'data', IS_PRODUCTION ? 'backups' : `backups-${APP_ENV}`);
 const KEEP = 30;
 const DAILY = /^vardan-\d{4}-\d{2}-\d{2}\.json\.gz$/;
 // Parents come before children. Staff accounts are left out, so a restore cannot lock anybody out.

@@ -15,7 +15,7 @@ const PLACES = [
 // Opens the same page the user sees when printing, so the PDF and the paper always match.
 export async function makePdf(user, page) {
   const executablePath = PLACES.find((p) => p && fs.existsSync(p));
-  if (!executablePath) throw new HttpError(500, 'Chrome or Edge was not found. Set CHROME_PATH in server/.env.');
+  if (!executablePath) throw new HttpError(500, 'Chrome or Edge was not found. Set CHROME_PATH in the .env file.');
   const browser = await puppeteer.launch({ executablePath, headless: true });
   try {
     const tab = await browser.newPage();

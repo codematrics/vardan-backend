@@ -21,7 +21,37 @@ If the client is somewhere else, set `CLIENT_DIST` in `.env` to its `dist` folde
 If MySQL has a password, `setup` stops with a message: fill in `DB_PASSWORD` in `.env` and run it again.
 The first visit asks you to create the admin account. Then open **Settings > Numbering** to carry on from your old registers.
 
-For development, run `npm run dev` here and in the client folder, and open http://localhost:5173.
+## Branches and environments
+
+| Branch | Environment | What it is for |
+|---|---|---|
+| `develop` | development | Daily work. New features come together here. |
+| `staging` | staging | Trying a release before the clinic gets it. |
+| `main` | production | What the clinic uses. Only tested code. |
+
+1. Start from `develop`: `git switch develop`, `git pull`, `git switch -c feature/short-name`.
+2. Commit, push the branch, and open a pull request into `develop`.
+3. To release, open a pull request from `develop` into `staging` and try it there.
+4. When it is right, open a pull request from `staging` into `main`.
+5. Urgent fix: branch `hotfix/short-name` from `main`, merge it into `main`, then merge `main` back into `staging` and `develop`.
+
+Merge releases with a merge commit, not a squash, so the three branches keep the same history.
+GitHub Actions runs the tests on every pull request and on every push to these three branches.
+A change that needs both repositories uses the same branch name in each; release the server first.
+
+Each environment has its own settings file, database, port, sign-in and backups. None of the settings files go into git.
+
+| | development | staging | production |
+|---|---|---|---|
+| Set up once | `npm run setup:dev` | `npm run setup:staging` | `npm run setup` |
+| Run | `npm run dev` | `npm run start:staging` | `npm start` |
+| Settings file | `.env.development` | `.env.staging` | `.env` |
+| Database | `vardan_audiology_dev` | `vardan_audiology_staging` | `vardan_audiology` |
+| Open | http://localhost:5173 | http://localhost:4102 | http://localhost:4100 |
+
+For development, also run `npm run dev` in the client folder. Development and staging show a label at the top of every screen.
+The clinic's PC should have its own copy of both repositories that stays on `main`.
+
 `npm test` uses a separate database ending in `_test`, which it makes and removes.
 
 ## Rules shared with the client
@@ -32,8 +62,8 @@ Have the audiologist confirm the cut-offs at the top of `shared/audiology.js`.
 
 ## Demo data
 
-`npm run demo` adds 300 made-up patients with tests and bills, to try out searching, filters and pages.
-`npm run demo:remove` deletes those patients again, **including anything you added to them**, and leaves your own patients alone.
+`npm run demo` adds 300 made-up patients with tests and bills to development (`npm run demo:staging` for staging). Production refuses it.
+`npm run demo:remove` (or `demo:remove:staging`, `demo:remove:production`) deletes those patients again, **including anything you added to them**, and leaves your own patients alone.
 Remove it before real use; the numbering then goes back to where it was, unless real records were added after it.
 
 ## Using it on other PCs
