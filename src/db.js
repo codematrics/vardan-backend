@@ -11,20 +11,44 @@ export const connection = () => ({
   user: process.env.DB_USER || 'root',
   password: process.env.DB_PASSWORD || '',
   charset: 'utf8mb4',
+  // DB_SSL: "true" checks the server's certificate; "no-verify" encrypts without checking (self-signed ones).
+  ssl: { true: {}, 'no-verify': { rejectUnauthorized: false } }[process.env.DB_SSL],
   dateStrings: true,
   decimalNumbers: true,
 });
 
-export const pool = mysql.createPool({ ...connection(), database: DB_NAME, connectionLimit: 10 });
+export const pool = mysql.createPool({ ...connection(), database: DB_NAME, connectionLimit: Number(process.env.DB_CONNECTIONS || 10) });
 
-export async function query(sql, params = [], conn = pool) {
-  const [rows] = await conn.query(sql, params);
-  return rows;
+// Free databases allow only a few connections, and a paused Vercel function cannot close its own.
+// So MySQL drops them after a minute, and one that has rested for half of that is not used again.
+const REST_SECONDS = 60;
+const lastUsed = new WeakMap();
+pool.on('connection', (raw) => raw.query(`SET SESSION wait_timeout = ${REST_SECONDS}`));
+export async function connect() {
+  for (;;) {
+    const conn = await pool.getConnection();
+    if (Date.now() - (lastUsed.get(conn.connection) ?? Date.now()) < REST_SECONDS * 500) return conn;
+    conn.destroy();
+  }
+}
+export function release(conn) {
+  lastUsed.set(conn.connection, Date.now());
+  conn.release();
+}
+
+export async function query(sql, params = [], conn) {
+  const own = conn ?? await connect();
+  try {
+    const [rows] = await own.query(sql, params);
+    return rows;
+  } finally {
+    if (!conn) release(own);
+  }
 }
 export const one = async (sql, params, conn) => (await query(sql, params, conn))[0];
 
 export async function transaction(work) {
-  const conn = await pool.getConnection();
+  const conn = await connect();
   try {
     await conn.beginTransaction();
     const result = await work(conn);
@@ -34,7 +58,7 @@ export async function transaction(work) {
     await conn.rollback();
     throw err;
   } finally {
-    conn.release();
+    release(conn);
   }
 }
 
@@ -45,7 +69,5 @@ export async function nextNumber(name, conn) {
   return row.next_no;
 }
 
-export function today() {
-  const d = new Date();
-  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
-}
+// The clinic's date, also when the server itself runs on UTC. "sv-SE" writes dates as YYYY-MM-DD.
+export const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: process.env.CLINIC_TIMEZONE || 'Asia/Kolkata' });

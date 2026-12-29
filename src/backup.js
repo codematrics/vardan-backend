@@ -2,8 +2,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import zlib from 'node:zlib';
-import { pool, query, today, transaction } from './db.js';
-import { APP_ENV, IS_PRODUCTION, SERVER_DIR } from './env.js';
+import { connect, query, release, today, transaction } from './db.js';
+import { APP_ENV, HOSTED, IS_PRODUCTION, SERVER_DIR } from './env.js';
 import { HttpError } from './auth.js';
 
 const gzip = promisify(zlib.gzip);
@@ -15,7 +15,7 @@ const DAILY = /^vardan-\d{4}-\d{2}-\d{2}\.json\.gz$/;
 const TABLES = ['settings', 'counters', 'price_items', 'saved_lines', 'patients', 'tests', 'bills', 'bill_items', 'payments'];
 
 export async function makeBackup() {
-  const conn = await pool.getConnection();
+  const conn = await connect();
   try {
     await conn.query('START TRANSACTION WITH CONSISTENT SNAPSHOT');
     const tables = {};
@@ -23,7 +23,7 @@ export async function makeBackup() {
     await conn.commit();
     return await gzip(JSON.stringify({ app: 'vardan-audiology', version: 1, date: today(), tables }));
   } finally {
-    conn.release();
+    release(conn);
   }
 }
 
@@ -35,6 +35,7 @@ async function writeSafely(dir, name, data) {
 }
 
 export async function saveBackup(name = `vardan-${today()}.json.gz`) {
+  if (HOSTED) throw new HttpError(400, 'This online copy cannot keep backup files. Save a backup to your PC instead.');
   const data = await makeBackup();
   await writeSafely(BACKUP_DIR, name, data);
   const old = (await fs.readdir(BACKUP_DIR)).filter((f) => DAILY.test(f)).sort().slice(0, -KEEP);
@@ -56,6 +57,8 @@ export async function backupStatus() {
 }
 
 export async function restoreBackup(buffer) {
+  // The present data could not be saved first, so a wrong restore could not be undone.
+  if (HOSTED) throw new HttpError(400, 'Restoring is not available in this online copy.');
   let data;
   try {
     data = JSON.parse(await gunzip(buffer, { maxOutputLength: 1024 ** 3 }));

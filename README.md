@@ -21,6 +21,19 @@ If the client is somewhere else, set `CLIENT_DIST` in `.env` to its `dist` folde
 If MySQL has a password, `setup` stops with a message: fill in `DB_PASSWORD` in `.env` and run it again.
 The first visit asks you to create the admin account. Then open **Settings > Numbering** to carry on from your old registers.
 
+## Free online demo (Vercel)
+
+The `demo` environment is an online copy with made-up data, on Vercel and a free MySQL. **Never put real patients in it.**
+
+1. Fill in `.env.demo` (made by `npm run setup:demo`), then run `npm run setup:demo`, `npm run demo:online` and `npm run admin:demo`.
+2. In Vercel, import this repository. `vercel.json` has the build settings. Add these environment variables with the values from `.env.demo`:
+   `APP_ENV=demo`, `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_SSL`, `DB_CONNECTIONS`, `JWT_SECRET`, `COOKIE_SECURE=true`.
+3. Put the backend's address in `vercel.json` of the client repository, then import that one too.
+
+People open the client's address; it passes `/api` on to this server, so sign-in cookies work.
+On Vercel the logo and signature are kept in the database as everywhere else, PDFs come from the browser's print window,
+and there are no automatic backups and no restore.
+
 ## Branches and environments
 
 | Branch | Environment | What it is for |

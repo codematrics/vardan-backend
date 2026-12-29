@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import puppeteer from 'puppeteer-core';
+import { HOSTED } from './env.js';
 import { COOKIE, HttpError, makeToken } from './auth.js';
 
 const PLACES = [
@@ -14,6 +15,7 @@ const PLACES = [
 
 // Opens the same page the user sees when printing, so the PDF and the paper always match.
 export async function makePdf(user, page) {
+  if (HOSTED) throw new HttpError(400, 'Use Print and choose "Save as PDF".');
   const executablePath = PLACES.find((p) => p && fs.existsSync(p));
   if (!executablePath) throw new HttpError(500, 'Chrome or Edge was not found. Set CHROME_PATH in the .env file.');
   const browser = await puppeteer.launch({ executablePath, headless: true });

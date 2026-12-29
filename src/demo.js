@@ -152,29 +152,42 @@ export async function addDemo() {
     const before = await readCounters(conn);
     if (await readDemo(conn)) throw new Error('The demo data is already there. Run "npm run demo:remove" first.');
     const next = { ...before };
-    const insert = async (table, row) => (await query(`INSERT INTO ${table} SET ?`, [row], conn)).insertId;
-    const added = [];
+    // Many rows at a time, because an online database takes a moment to answer each request.
+    const insert = async (table, rows) => {
+      const columns = Object.keys(rows[0]);
+      for (let i = 0; i < rows.length; i += 200) {
+        await query(`INSERT INTO ${table} (${columns.join(', ')}) VALUES ?`, [rows.slice(i, i + 200).map((r) => columns.map((c) => r[c]))], conn);
+      }
+    };
+    // Gives each row the id it got, found by its number.
+    const insertNumbered = async (table, rows) => {
+      await insert(table, rows);
+      const made = await query(`SELECT id, no FROM ${table} WHERE no BETWEEN ? AND ?`, [rows[0].no, rows.at(-1).no], conn);
+      const ids = new Map(made.map((m) => [m.no, m.id]));
+      return rows.map((r) => ids.get(r.no));
+    };
     const tests = [];
     const bills = [];
-    for (const { patient, visits } of records) {
-      const no = next.patient++;
-      const id = await insert('patients', { ...patient, no });
-      added.push([id, no, patient.name]);
+    const patients = records.map((r) => ({ ...r.patient, no: next.patient++ }));
+    const patientIds = await insertNumbered('patients', patients);
+    const added = patients.map((p, i) => [patientIds[i], p.no, p.name]);
+    records.forEach(({ visits }, i) => {
       for (const v of visits) {
-        const test = { date: v.date, row: { ...v.test.row, test_date: v.date, patient_id: id } };
+        const test = { date: v.date, row: { ...v.test.row, test_date: v.date, patient_id: patientIds[i] } };
         tests.push(test);
-        for (const b of v.bills) bills.push({ ...b, patient_id: id, test });
+        for (const b of v.bills) bills.push({ ...b, patient_id: patientIds[i], test });
       }
-    }
+    });
     // Numbers follow the dates, as they would in a real register.
-    for (const t of tests.sort((a, b) => a.date.localeCompare(b.date))) t.id = await insert('tests', { ...t.row, no: next.test++ });
-    for (const b of bills.sort((x, y) => x.row.bill_date.localeCompare(y.row.bill_date))) {
-      const id = await insert('bills', { ...b.row, no: next.bill++, patient_id: b.patient_id, test_id: b.test.id });
-      for (const [sort, i] of b.items.entries()) await insert('bill_items', { ...i, bill_id: id, sort });
-      for (const p of b.payments) await insert('payments', { ...p, bill_id: id });
-    }
+    tests.sort((a, b) => a.date.localeCompare(b.date));
+    const testIds = await insertNumbered('tests', tests.map((t) => ({ ...t.row, no: next.test++ })));
+    tests.forEach((t, i) => { t.id = testIds[i]; });
+    bills.sort((x, y) => x.row.bill_date.localeCompare(y.row.bill_date));
+    const billIds = await insertNumbered('bills', bills.map((b) => ({ ...b.row, no: next.bill++, patient_id: b.patient_id, test_id: b.test.id })));
+    await insert('bill_items', bills.flatMap((b, i) => b.items.map((x, sort) => ({ ...x, bill_id: billIds[i], sort }))));
+    await insert('payments', bills.flatMap((b, i) => b.payments.map((p) => ({ ...p, bill_id: billIds[i] }))));
     for (const name of SERIES) await query('UPDATE counters SET next_no = ? WHERE name = ?', [next[name], name], conn);
-    await insert('settings', { name: 'demo', value: JSON.stringify({ patients: added, before, after: next }) });
+    await insert('settings', [{ name: 'demo', value: JSON.stringify({ patients: added, before, after: next }) }]);
     return { patients: added.length, tests: tests.length, bills: bills.length };
   });
 }
@@ -187,8 +200,8 @@ export async function removeDemo() {
     const demo = await readDemo(conn);
     if (!demo) throw new Error('There is no demo data to remove.');
     let patients = 0;
-    for (const [id, no, name] of demo.patients) {
-      patients += (await query('DELETE FROM patients WHERE id = ? AND no = ? AND name = ?', [id, no, name], conn)).affectedRows;
+    for (let i = 0; i < demo.patients.length; i += 100) {
+      patients += (await query('DELETE FROM patients WHERE (id, no, name) IN (?)', [demo.patients.slice(i, i + 100)], conn)).affectedRows;
     }
     // A series goes back to where it was only if nothing real was numbered after the demo.
     for (const name of SERIES) {
@@ -206,7 +219,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       const r = await removeDemo();
       console.log(`Removed ${r.patients} ${APP_ENV} demo patients with their tests and bills. A backup from just before is in ${r.backup}.`);
     } else if (IS_PRODUCTION) {
-      throw new Error('Demo data is for development and staging only.');
+      throw new Error('Demo data is not for production.');
     } else {
       const r = await addDemo();
       console.log(`Added ${r.patients} demo patients, ${r.tests} tests and ${r.bills} bills to ${APP_ENV}.`);
